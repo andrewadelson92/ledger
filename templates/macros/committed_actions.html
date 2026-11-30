@@ -364,7 +364,7 @@
 {% if actions %}
 <ul class="space-y-2">
   {% for action in actions %}
-  <li class="rounded-md border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm text-zinc-900 whitespace-pre-wrap">{% if action is mapping %}{{ action.text }}{% if action.responsibility_text %} <span class="text-zinc-500">· {{ action.responsibility_text }}</span>{% endif %}{% else %}{{ action }}{% endif %}</li>
+  <li class="rounded-md border px-3 py-2 text-sm whitespace-pre-wrap {% if action is mapping and action.done %}border-zinc-100 bg-white text-zinc-400 line-through decoration-zinc-300{% else %}border-zinc-200 bg-zinc-50 text-zinc-900{% endif %}">{% if action is mapping %}{{ action.text }}{% if action.responsibility_text %} <span class="{% if action.done %}text-zinc-400{% else %}text-zinc-500{% endif %}">· {{ action.responsibility_text }}</span>{% endif %}{% else %}{{ action }}{% endif %}</li>
   {% endfor %}
 </ul>
 {% endif %}

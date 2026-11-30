@@ -503,6 +503,43 @@ def apply_committed_actions(email: str, actions, day: str | None = None) -> list
     return problems
 
 
+def committed_actions_done(email: str, actions) -> list[bool]:
+    """True when that owed act was fulfilled in Long Track. Same order. Never raises."""
+    rows = list(actions or [])
+    pending = [False] * len(rows)
+    lt = long_track_url()
+    token = pegasus_token()
+    if not lt or not token or not rows:
+        return pending
+    body = {
+        "email": (email or "").strip().lower(),
+        "actions": [
+            {
+                "responsibility_id": item.get("responsibility_id") if isinstance(item, dict) else None,
+                "text": (item.get("text") if isinstance(item, dict) else "") or "",
+                "place": (item.get("place") if isinstance(item, dict) else "") or "",
+            }
+            for item in rows
+        ],
+    }
+    req = urllib.request.Request(
+        f"{lt}/api/pegasus/committed-done",
+        data=json.dumps(body).encode("utf-8"),
+        headers={"Content-Type": "application/json", "Authorization": f"Bearer {token}"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=SEND_TIMEOUT_SECONDS) as resp:
+            data = json.loads(resp.read().decode("utf-8") or "{}")
+    except Exception as exc:  # noqa: BLE001 — home still renders the list
+        log.warning("Pegasus committed-done failed: %s", exc)
+        return pending
+    flags = data.get("done") if isinstance(data, dict) else None
+    if not isinstance(flags, list):
+        return pending
+    return [bool(flags[i]) if i < len(flags) else False for i in range(len(rows))]
+
+
 def send_occurrence(entry, *, base_url: str, deleted: bool = False) -> dict | None:
     """Best effort POST to Long Track. Never raises; returns Long Track's JSON or None."""
     lt = long_track_url()

@@ -346,13 +346,16 @@ def index():
     ]
     today_label = datetime.now(LOCAL_TZ).strftime("%A, %b %d")
     planner = _todays_daily_planner()
-    used_responsibility_ids = set()
-    if planner is not None:
-        used_responsibility_ids = {
-            item.get("responsibility_id")
-            for item in committed_action_items((planner.payload or {}).get("committed_actions"))
-            if item.get("responsibility_id")
-        }
+    today_actions = (
+        committed_action_items((planner.payload or {}).get("committed_actions"))
+        if planner is not None
+        else []
+    )
+    if today_actions:
+        _mark_committed_done(today_actions)
+    used_responsibility_ids = {
+        item.get("responsibility_id") for item in today_actions if item.get("responsibility_id")
+    }
     responsibilities = (
         pegasus.fetch_responsibilities(current_user.email or "")
         if tab == "today" and planner is not None
@@ -366,6 +369,7 @@ def index():
         add_options=add_options,
         in_progress_items=in_progress_items,
         todays_daily_planner=planner,
+        today_committed_actions=today_actions,
         long_track_responsibilities=responsibilities,
         long_track_act_required=act_required,
         invoked_mantras=todays_invoked_mantras(entries, LOCAL_TZ),
@@ -630,6 +634,16 @@ def _push_committed_actions(entry: Entry) -> None:
         user.email, (entry.payload or {}).get("committed_actions") or [], day
     ):
         flash(msg)
+
+
+def _mark_committed_done(actions: list[dict]) -> list[dict]:
+    """Annotate today's list, in the order it was written, with what Long Track has fulfilled."""
+    flags = pegasus.committed_actions_done(current_user.email or "", actions)
+    for action, flag in zip(actions, flags):
+        action["done"] = bool(flag)
+    for action in actions[len(flags):]:
+        action["done"] = False
+    return actions
 
 
 def _long_track_act_required(rows: list[dict], used_ids: set) -> list[dict]:
@@ -1156,9 +1170,15 @@ def entry_detail(entry_id):
         entry.type == "opposite_action"
         and opposite_action_needs_outcome(entry.payload or {})
     )
+    committed_done_actions = []
+    if entry.type == "daily_planner":
+        committed_done_actions = _mark_committed_done(
+            committed_action_items((entry.payload or {}).get("committed_actions"))
+        )
     return render_template(
         "entry_detail.html",
         entry=entry,
+        committed_done_actions=committed_done_actions,
         linked_plan=linked_plan,
         linked_journal=linked_journal,
         linked_diary_card=linked_diary_card,

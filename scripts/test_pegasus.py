@@ -4,7 +4,7 @@
 """
 import os
 import sys
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 os.environ.setdefault("PEGASUS_TOKEN", "test-token")
@@ -122,5 +122,42 @@ with app.app_context():
     ], sent
     for s in sent:
         assert "Fear" not in str(s) and "Private words" not in str(s), "no inner content leaves Ledger"
+
+with app.app_context():
+    me = User.query.filter_by(email="me@example.com").one()
+    me.set_password("testpass123")
+    db.session.add(Entry(
+        user_id=me.id,
+        type="daily_planner",
+        created_at=datetime.now(timezone.utc).replace(tzinfo=None),
+        payload={"committed_actions": [
+            {"text": "Evening prayer", "responsibility_id": 1, "place": "owe", "responsibility_text": "Prayer"},
+            {"text": "Take a walk", "responsibility_id": 2, "place": "owe", "responsibility_text": "Walk"},
+        ]},
+    ))
+    db.session.commit()
+    entry_id = Entry.query.filter_by(user_id=me.id, type="daily_planner").order_by(Entry.id.desc()).first().id
+
+def fake_done(email, actions):
+    assert [a["text"] for a in actions] == ["Evening prayer", "Take a walk"]
+    return [True, False]
+
+real_done = pegasus.committed_actions_done
+real_fetch = pegasus.fetch_responsibilities
+pegasus.committed_actions_done = fake_done
+pegasus.fetch_responsibilities = lambda email: []
+try:
+    home = app.test_client()
+    assert home.post("/login", data={"email": "me@example.com", "password": "testpass123"}).status_code in (302, 303)
+    page = home.get("/").get_data(as_text=True)
+    assert page.find("Evening prayer") < page.find("Take a walk")
+    assert 'line-through decoration-zinc-300">Evening prayer' in page
+    assert 'text-zinc-900">Take a walk' in page
+    detail = home.get(f"/entry/{entry_id}").get_data(as_text=True)
+    assert 'line-through decoration-zinc-300">Evening prayer' in detail
+    assert 'text-zinc-900">Take a walk' in detail
+finally:
+    pegasus.committed_actions_done = real_done
+    pegasus.fetch_responsibilities = real_fetch
 
 print("ledger pegasus OK")

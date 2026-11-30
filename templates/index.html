@@ -165,15 +165,15 @@
       </div>
       {% endif %}
 
-      {% set actions = committed_action_items(plan.committed_actions) %}
+      {% set actions = today_committed_actions %}
       <div class="border-t border-zinc-100 pt-4">
         <h3 class="text-xs font-semibold uppercase tracking-wide text-zinc-500 mb-2">Committed actions</h3>
         {% if actions %}
         <ul class="space-y-2">
           {% for action in actions %}
-          <li class="rounded-md border border-zinc-200 bg-zinc-50 px-3 py-2">
-            <p class="text-sm text-zinc-900 whitespace-pre-wrap">{{ action.text }}{% if action.responsibility_text %} <span class="text-zinc-500">· {{ action.responsibility_text }}</span>{% endif %}</p>
-            {% if not action.responsibility_id and long_track_responsibilities %}
+          <li class="rounded-md border px-3 py-2 {% if action.done %}border-zinc-100 bg-white{% else %}border-zinc-200 bg-zinc-50{% endif %}">
+            <p class="text-sm whitespace-pre-wrap {% if action.done %}text-zinc-400 line-through decoration-zinc-300{% else %}text-zinc-900{% endif %}">{{ action.text }}{% if action.responsibility_text %} <span class="{% if action.done %}text-zinc-400{% else %}text-zinc-500{% endif %}">· {{ action.responsibility_text }}</span>{% endif %}</p>
+            {% if not action.done and not action.responsibility_id and long_track_responsibilities %}
             <details class="mt-2">
               <summary class="cursor-pointer list-none text-xs text-zinc-500 hover:text-zinc-900">Connect a responsibility</summary>
               <form method="post" action="{{ url_for('today_link_committed_action') }}" class="connect-responsibility mt-2 space-y-2" data-action-text="{{ action.text }}">
