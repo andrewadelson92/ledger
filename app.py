@@ -1476,6 +1476,11 @@ def guide():
     return render_template("guide.html")
 
 
+@app.route("/pegasus")
+def pegasus_page():
+    return render_template("pegasus.html")
+
+
 @app.route("/settings", methods=["GET", "POST"])
 def settings():
     prefs = get_or_create_preferences()

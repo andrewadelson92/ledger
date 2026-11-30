@@ -151,6 +151,16 @@ try:
     assert home.post("/login", data={"email": "me@example.com", "password": "testpass123"}).status_code in (302, 303)
     page = home.get("/").get_data(as_text=True)
     assert page.find("Evening prayer") < page.find("Take a walk")
+    assert 'href="/pegasus"' in page
+    assert ">Pegasus</a>" in page
+    pegasus_page = home.get("/pegasus")
+    assert pegasus_page.status_code == 200
+    assert "two apps for one practice" in pegasus_page.get_data(as_text=True)
+    settings_page = home.get("/settings").get_data(as_text=True)
+    assert "two apps for one practice" not in settings_page
+    assert "History" in page and "tab=log" in page
+    assert "Sign out (me@example.com)" in page
+    assert "How to use Ledger" in page
     assert 'line-through decoration-zinc-300">Evening prayer' in page
     assert 'text-zinc-900">Take a walk' in page
     detail = home.get(f"/entry/{entry_id}").get_data(as_text=True)
