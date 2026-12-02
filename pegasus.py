@@ -244,7 +244,7 @@ def _diary_from_entry(entry) -> dict | None:
         return None
     return {
         "emotions": [
-            {"name": e.get("name"), "intensity": e.get("intensity")}
+            {"name": e.get("name"), **({"intensity": e.get("intensity")} if e.get("intensity") not in (None, "") else {})}
             for e in emotions
             if isinstance(e, dict) and e.get("name")
         ],

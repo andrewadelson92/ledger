@@ -20,11 +20,11 @@
     <div>
       <h2 class="text-sm font-medium text-zinc-800 mb-1">Emotions</h2>
       <p class="text-sm text-zinc-600 mb-3">
-        Tap a tracked emotion to rate it (1–5) — only what applies.
+        Tap a tracked emotion to include it. Add a 1–5 score if you want it.
         <a href="{{ url_for('settings') }}" class="text-zinc-800 underline hover:text-zinc-900">Manage tracked emotions</a>
       </p>
       <div class="rounded-lg border border-zinc-200 bg-zinc-50 p-4">
-        {{ tracked_emotions_opt_in(payload.diary_emotions or [], diary_card_emotions) }}
+        {{ tracked_emotions_opt_in(payload.diary_emotions or [], diary_card_emotions, optional_intensity=true) }}
       </div>
 
       <div class="mt-4">

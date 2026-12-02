@@ -8,7 +8,7 @@
 
 {% block content %}
 <h1 class="text-xl font-semibold text-zinc-900 mb-2">{{ 'Edit' if is_edit else 'New' }} {{ entry_label }}</h1>
-<p class="text-sm text-zinc-600 mb-6">Rate what applies (1–5). Add a journal entry if helpful.</p>
+<p class="text-sm text-zinc-600 mb-6">Name what applies. A 1–5 score is optional. Add a journal entry if helpful.</p>
 
 <form method="post"
   action="{{ url_for('entry_edit', entry_id=entry_id) if is_edit else url_for('new_entry', entry_type=entry_type) }}"
@@ -17,11 +17,11 @@
   <section>
     <h2 class="text-sm font-medium text-zinc-800 mb-1">Emotions</h2>
     <p class="mb-3 text-sm text-zinc-600">
-      Tap a tracked emotion to rate it — only what applies.
+      Tap a tracked emotion to include it. Add a 1–5 score if you want it.
       <a href="{{ url_for('settings') }}" class="text-zinc-800 underline hover:text-zinc-900">Manage tracked emotions</a>
     </p>
     <div class="rounded-lg border border-zinc-200 bg-white p-4">
-      {{ tracked_emotions_opt_in(payload.emotions or [], diary_card_emotions) }}
+      {{ tracked_emotions_opt_in(payload.emotions or [], diary_card_emotions, optional_intensity=true) }}
     </div>
 
     <div class="mt-4">
