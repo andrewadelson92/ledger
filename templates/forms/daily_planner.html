@@ -47,7 +47,7 @@
     </div>
 
     <div>
-      {{ target_behavior_urges(payload.diary_urges or [], default_target_behaviors) }}
+      {{ target_behavior_urges(payload.diary_urges or [], default_target_behaviors, optional_intensity=true) }}
     </div>
 
     <div>

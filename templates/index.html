@@ -143,7 +143,7 @@
           <h4 class="text-sm font-medium text-zinc-800 mb-2">Target behavior urges</h4>
           <ul class="space-y-1 text-sm text-zinc-700">
             {% for u in plan.diary_urges %}
-            <li>{{ u.behavior }} — {{ u.intensity }}/5</li>
+            <li>{{ u.behavior }}{% if u.intensity %} — {{ u.intensity }}/5{% endif %}</li>
             {% endfor %}
           </ul>
         </div>
@@ -178,12 +178,10 @@
               <summary class="cursor-pointer list-none text-xs text-zinc-500 hover:text-zinc-900">Connect a responsibility</summary>
               <form method="post" action="{{ url_for('today_link_committed_action') }}" class="connect-responsibility mt-2 space-y-2" data-action-text="{{ action.text }}">
                 <input type="hidden" name="index" value="{{ loop.index0 }}">
-                <select name="responsibility_id" required class="connect-resp w-full rounded-md border border-zinc-300 bg-white px-2 py-1.5 text-sm">
-                  <option value="">Choose a responsibility…</option>
-                  {% for r in long_track_responsibilities %}
-                  <option value="{{ r.id }}" data-state="{{ r.state }}" data-act="{{ r.act or '' }}">{{ r.text }}{% if r.state == 'act_required' %} · Act required{% elif r.state == 'repair_required' %} · Repair required{% else %} · Open{% endif %}</option>
-                  {% endfor %}
-                </select>
+                <input type="hidden" name="responsibility_id" class="connect-id" value="" required>
+                <input type="search" class="connect-search w-full rounded-md border border-zinc-300 bg-white px-2 py-1.5 text-sm" placeholder="Search responsibilities" autocomplete="off" aria-label="Search responsibilities">
+                <div class="connect-results hidden max-h-40 overflow-y-auto rounded-md border border-zinc-200 bg-white"></div>
+                <p class="connect-picked hidden text-xs text-zinc-500"></p>
                 <select name="place" required disabled class="connect-place w-full rounded-md border border-zinc-300 bg-white px-2 py-1.5 text-sm">
                   <option value="">What to do in Long Track</option>
                 </select>
@@ -194,8 +192,19 @@
           </li>
           {% endfor %}
         </ul>
+        <script type="application/json" id="today-lt-responsibilities">{{ long_track_responsibilities|tojson }}</script>
         <script>
         (function() {
+          var responsibilities = [];
+          var dataEl = document.getElementById('today-lt-responsibilities');
+          if (dataEl) {
+            try { responsibilities = JSON.parse(dataEl.textContent || '[]'); } catch (e) {}
+          }
+          if (!Array.isArray(responsibilities)) responsibilities = [];
+          var stateLabel = { open: 'Open', act_required: 'Act required', repair_required: 'Repair required' };
+          function escapeHtml(value) {
+            return String(value || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+          }
           function placesFor(state, act, text) {
             if (state === 'open') return [{ value: 'owe', label: 'Make Act required' }];
             if (state === 'act_required') {
@@ -210,25 +219,62 @@
             if (state === 'repair_required') return [{ value: 'possible', label: 'Add as a possible act' }];
             return [];
           }
+          function fillPlaces(place, item, text) {
+            var choices = item ? placesFor(item.state, (item.act || '').trim(), text) : [];
+            place.innerHTML = '';
+            if (!choices.length) {
+              place.disabled = true;
+              place.appendChild(new Option('What to do in Long Track', ''));
+              return;
+            }
+            choices.forEach(function(choice) {
+              place.appendChild(new Option(choice.label, choice.value));
+            });
+            place.disabled = false;
+          }
           document.querySelectorAll('.connect-responsibility').forEach(function(form) {
-            var resp = form.querySelector('.connect-resp');
+            var search = form.querySelector('.connect-search');
+            var results = form.querySelector('.connect-results');
+            var picked = form.querySelector('.connect-picked');
+            var idInput = form.querySelector('.connect-id');
             var place = form.querySelector('.connect-place');
             var text = form.getAttribute('data-action-text') || '';
-            resp.addEventListener('change', function() {
-              var option = resp.options[resp.selectedIndex];
-              var choices = option && option.value
-                ? placesFor(option.getAttribute('data-state'), option.getAttribute('data-act') || '', text)
-                : [];
-              place.innerHTML = '';
-              if (!choices.length) {
-                place.disabled = true;
-                place.appendChild(new Option('What to do in Long Track', ''));
-                return;
+            function showMatches() {
+              var query = (search.value || '').trim().toLowerCase();
+              var matches = responsibilities.filter(function(item) {
+                if (!query) return true;
+                return String(item.text || '').toLowerCase().indexOf(query) !== -1;
+              }).slice(0, 8);
+              if (!matches.length) {
+                results.innerHTML = '<p class="px-2 py-1.5 text-xs text-zinc-500">No match.</p>';
+              } else {
+                results.innerHTML = matches.map(function(item) {
+                  var label = item.text + (stateLabel[item.state] ? ' · ' + stateLabel[item.state] : '');
+                  return '<button type="button" class="connect-pick block w-full truncate px-2 py-1.5 text-left text-xs text-zinc-800 hover:bg-zinc-50" data-id="' + escapeHtml(item.id) + '">' + escapeHtml(label) + '</button>';
+                }).join('');
               }
-              choices.forEach(function(choice) {
-                place.appendChild(new Option(choice.label, choice.value));
+              results.classList.remove('hidden');
+              results.querySelectorAll('.connect-pick').forEach(function(btn) {
+                btn.addEventListener('click', function() {
+                  var item = responsibilities.find(function(row) { return String(row.id) === String(btn.getAttribute('data-id')); });
+                  if (!item) return;
+                  idInput.value = item.id;
+                  search.value = item.text || '';
+                  picked.textContent = item.text + (stateLabel[item.state] ? ' · ' + stateLabel[item.state] : '');
+                  picked.classList.remove('hidden');
+                  results.classList.add('hidden');
+                  fillPlaces(place, item, text);
+                });
               });
-              place.disabled = false;
+            }
+            search.addEventListener('focus', showMatches);
+            search.addEventListener('input', function() {
+              idInput.value = '';
+              place.disabled = true;
+              place.innerHTML = '';
+              place.appendChild(new Option('What to do in Long Track', ''));
+              picked.classList.add('hidden');
+              showMatches();
             });
           });
         })();

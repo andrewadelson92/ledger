@@ -690,12 +690,16 @@ def parse_urges_json(raw: str | None) -> list[dict]:
         behavior = (item.get("behavior") or "").strip()
         if not behavior:
             continue
+        raw_intensity = item.get("intensity")
+        if raw_intensity in (None, ""):
+            out.append({"behavior": behavior})
+            continue
         try:
-            intensity = int(item.get("intensity", 1))
+            intensity = int(raw_intensity)
         except (TypeError, ValueError):
-            intensity = 1
-        intensity = max(1, min(5, intensity))
-        out.append({"behavior": behavior, "intensity": intensity})
+            out.append({"behavior": behavior})
+            continue
+        out.append({"behavior": behavior, "intensity": max(1, min(5, intensity))})
     return out
 
 

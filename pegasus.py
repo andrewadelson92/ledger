@@ -249,7 +249,14 @@ def _diary_from_entry(entry) -> dict | None:
             if isinstance(e, dict) and e.get("name")
         ],
         "urges": [
-            {"behavior": u.get("behavior"), "intensity": u.get("intensity")}
+            {
+                "behavior": u.get("behavior"),
+                **(
+                    {"intensity": u.get("intensity")}
+                    if u.get("intensity") not in (None, "")
+                    else {}
+                ),
+            }
             for u in urges
             if isinstance(u, dict) and u.get("behavior")
         ],
@@ -356,6 +363,7 @@ def serialize_period(user, entries, prefs, *, include_journal: bool, base_url: s
         "ok": True,
         "user_found": True,
         "tracked_emotions": tracked,
+        "target_behaviors": list((prefs.target_behaviors if prefs else None) or []),
         "days": days,
         "discuss": discuss,
         "journal": journal,

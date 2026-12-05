@@ -261,13 +261,14 @@
 </script>
 {% endmacro %}
 
-{% macro target_behavior_urges(initial_urges=[], defaults=[]) %}
-<div class="target-behavior-urges space-y-4" data-storage-key="ledger_target_behaviors">
+{% macro target_behavior_urges(initial_urges=[], defaults=[], optional_intensity=false) %}
+<div class="target-behavior-urges space-y-4" data-storage-key="ledger_target_behaviors" data-optional-intensity="{{ 'true' if optional_intensity else 'false' }}">
   <div>
     <h2 class="text-sm font-medium text-zinc-800 mb-1">Target behavior urges</h2>
-    <p class="text-sm text-zinc-600">Rate each target behavior 1–5. Add behaviors you track — they are remembered for next time.</p>
+    <p class="text-sm text-zinc-600">{% if optional_intensity %}Tap a target behavior to include it. Add a 1–5 score if you want it. Added behaviors are remembered.{% else %}Rate each target behavior 1–5. Add behaviors you track — they are remembered for next time.{% endif %}</p>
   </div>
 
+  <div class="urge-chips flex flex-wrap gap-2"></div>
   <div class="urge-rows space-y-3"></div>
 
   <p class="text-sm text-zinc-500 urge-empty hidden">No target behaviors yet. Add one below.</p>
@@ -295,10 +296,12 @@
 
   const storageKey = container.dataset.storageKey || 'ledger_target_behaviors';
   const rowsWrap = container.querySelector('.urge-rows');
+  const chipsWrap = container.querySelector('.urge-chips');
   const emptyMsg = container.querySelector('.urge-empty');
   const hidden = container.querySelector('.urges-json-input');
   const newInput = container.querySelector('.new-behavior-input');
   const addBtn = container.querySelector('.add-behavior');
+  const optionalIntensity = container.dataset.optionalIntensity === 'true';
 
   let defaultBehaviors = [];
   try {
@@ -308,7 +311,13 @@
   let initialUrges = {};
   try {
     JSON.parse(container.querySelector('.initial-urges-data').textContent).forEach(function(u) {
-      if (u.behavior) initialUrges[u.behavior] = u.intensity || 3;
+      if (!u.behavior) return;
+      if (optionalIntensity) {
+        const intensity = u.intensity;
+        initialUrges[u.behavior] = (intensity == null || intensity === '') ? null : intensity;
+      } else {
+        initialUrges[u.behavior] = u.intensity || 3;
+      }
     });
   } catch (e) {}
 
@@ -392,13 +401,22 @@
 
   function syncHidden() {
     const urges = [];
-    rowsWrap.querySelectorAll('.urge-row').forEach(function(row) {
-      const behavior = row.dataset.behavior;
-      const slider = row.querySelector('.urge-intensity');
-      if (behavior && slider && slider.value) {
-        urges.push({ behavior: behavior, intensity: parseInt(slider.value, 10) });
-      }
-    });
+    if (optionalIntensity) {
+      Object.keys(initialUrges).forEach(function(behavior) {
+        const intensity = initialUrges[behavior];
+        const row = { behavior: behavior };
+        if (intensity != null && intensity !== '') row.intensity = intensity;
+        urges.push(row);
+      });
+    } else {
+      rowsWrap.querySelectorAll('.urge-row').forEach(function(row) {
+        const behavior = row.dataset.behavior;
+        const slider = row.querySelector('.urge-intensity');
+        if (behavior && slider && slider.value) {
+          urges.push({ behavior: behavior, intensity: parseInt(slider.value, 10) });
+        }
+      });
+    }
     hidden.value = JSON.stringify(urges);
   }
 
@@ -406,25 +424,90 @@
     const behaviors = loadBehaviors();
     emptyMsg.classList.toggle('hidden', behaviors.length > 0);
     rowsWrap.innerHTML = '';
+    if (chipsWrap) chipsWrap.innerHTML = '';
+
+    function selectedKey(behavior) {
+      var want = String(behavior || '').toLowerCase();
+      return Object.keys(initialUrges).find(function(key) {
+        return key.toLowerCase() === want;
+      }) || null;
+    }
+
+    if (optionalIntensity) {
+      behaviors.forEach(function(behavior) {
+        if (selectedKey(behavior)) return;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'rounded-md border border-zinc-300 bg-white px-3 py-1.5 text-sm text-zinc-700 hover:bg-zinc-50';
+        btn.textContent = behavior;
+        btn.addEventListener('click', function() {
+          initialUrges[behavior] = null;
+          render();
+        });
+        chipsWrap.appendChild(btn);
+      });
+    }
+
+    Object.keys(initialUrges).forEach(function(name) {
+      if (!behaviors.some(function(b) { return b.toLowerCase() === name.toLowerCase(); })) {
+        behaviors.push(name);
+      }
+    });
 
     behaviors.forEach(function(behavior) {
-      const intensity = initialUrges[behavior] || 3;
+      const key = optionalIntensity ? (selectedKey(behavior) || behavior) : behavior;
+      if (optionalIntensity && !selectedKey(behavior)) return;
+      const stored = initialUrges[key];
+      const intensity = optionalIntensity ? stored : (stored || 3);
       const row = document.createElement('div');
       row.className = 'urge-row flex items-center gap-3 rounded-md border border-zinc-200 bg-white px-3 py-2';
       row.dataset.behavior = behavior;
-      row.innerHTML =
-        '<span class="text-sm font-medium text-zinc-800 w-28 shrink-0">' + escapeHtml(behavior) + '</span>' +
-        '<input type="range" min="1" max="5" value="' + intensity + '" class="urge-intensity flex-1 accent-zinc-900" aria-label="Urge intensity for ' + escapeHtml(behavior) + '">' +
-        '<span class="text-sm text-zinc-600 w-6 text-center urge-val">' + intensity + '</span>' +
-        '<button type="button" class="remove-behavior text-zinc-400 hover:text-zinc-900 text-lg leading-none" aria-label="Remove ' + escapeHtml(behavior) + '">&times;</button>';
-
-      const slider = row.querySelector('.urge-intensity');
-      const val = row.querySelector('.urge-val');
-      slider.addEventListener('input', function() {
-        val.textContent = slider.value;
-        syncHidden();
-      });
+      if (optionalIntensity && (intensity == null || intensity === '')) {
+        row.innerHTML =
+          '<span class="text-sm font-medium text-zinc-800 min-w-0 flex-1">' + escapeHtml(behavior) + '</span>' +
+          '<button type="button" class="add-intensity shrink-0 text-xs text-zinc-400 hover:text-zinc-700">+ intensity</button>' +
+          '<button type="button" class="remove-behavior shrink-0 text-sm leading-none text-zinc-400 hover:text-zinc-900" aria-label="Remove ' + escapeHtml(behavior) + '">&times;</button>';
+        row.querySelector('.add-intensity').addEventListener('click', function() {
+          initialUrges[key] = 3;
+          render();
+        });
+      } else if (optionalIntensity) {
+        row.innerHTML =
+          '<span class="text-sm font-medium text-zinc-800 w-28 shrink-0">' + escapeHtml(behavior) + '</span>' +
+          '<input type="range" min="1" max="5" value="' + intensity + '" class="urge-intensity flex-1 accent-zinc-900" aria-label="Urge intensity for ' + escapeHtml(behavior) + '">' +
+          '<span class="text-sm text-zinc-600 w-6 text-center urge-val">' + intensity + '</span>' +
+          '<button type="button" class="clear-intensity shrink-0 text-sm leading-none text-zinc-400 hover:text-zinc-900" aria-label="Remove intensity">&times;</button>' +
+          '<button type="button" class="remove-behavior shrink-0 text-xs text-zinc-500 hover:text-zinc-900">Remove</button>';
+        const slider = row.querySelector('.urge-intensity');
+        const val = row.querySelector('.urge-val');
+        slider.addEventListener('input', function() {
+          initialUrges[key] = parseInt(slider.value, 10);
+          val.textContent = slider.value;
+          syncHidden();
+        });
+        row.querySelector('.clear-intensity').addEventListener('click', function() {
+          initialUrges[key] = null;
+          render();
+        });
+      } else {
+        row.innerHTML =
+          '<span class="text-sm font-medium text-zinc-800 w-28 shrink-0">' + escapeHtml(behavior) + '</span>' +
+          '<input type="range" min="1" max="5" value="' + intensity + '" class="urge-intensity flex-1 accent-zinc-900" aria-label="Urge intensity for ' + escapeHtml(behavior) + '">' +
+          '<span class="text-sm text-zinc-600 w-6 text-center urge-val">' + intensity + '</span>' +
+          '<button type="button" class="remove-behavior text-zinc-400 hover:text-zinc-900 text-lg leading-none" aria-label="Remove ' + escapeHtml(behavior) + '">&times;</button>';
+        const slider = row.querySelector('.urge-intensity');
+        const val = row.querySelector('.urge-val');
+        slider.addEventListener('input', function() {
+          val.textContent = slider.value;
+          syncHidden();
+        });
+      }
       row.querySelector('.remove-behavior').addEventListener('click', function() {
+        if (optionalIntensity) {
+          delete initialUrges[key];
+          render();
+          return;
+        }
         const list = loadBehaviors().filter(function(b) {
           return b.toLowerCase() !== behavior.toLowerCase();
         });
@@ -445,6 +528,7 @@
     if (list.some(function(b) { return b.toLowerCase() === trimmed.toLowerCase(); })) return;
     list.push(trimmed);
     saveBehaviors(list);
+    if (optionalIntensity) initialUrges[trimmed] = null;
     newInput.value = '';
     render();
   }
