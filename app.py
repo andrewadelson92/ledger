@@ -98,6 +98,10 @@ from helpers import (
     daily_planner_has_diary,
     committed_action_items,
     normalize_committed_actions,
+    parse_agenda_slots,
+    parse_diary_card_emotions,
+    parse_emotions_json,
+    parse_urges_json,
     diary_card_extra_emotions,
     mantra_library_items,
     todays_invoked_mantras,
@@ -358,10 +362,21 @@ def index():
     }
     responsibilities = (
         pegasus.fetch_responsibilities(current_user.email or "")
-        if tab == "today" and planner is not None
+        if tab == "today"
         else []
     )
     act_required = _long_track_act_required(responsibilities, used_responsibility_ids)
+    today_tracked_emotions = []
+    today_target_behaviors = []
+    today_noted_wheel = []
+    today_agenda_slots = []
+    if tab == "today":
+        prefs = get_or_create_preferences()
+        today_tracked_emotions = list(prefs.diary_emotions or DIARY_CARD_EMOTIONS)
+        today_target_behaviors = list(prefs.target_behaviors or DEFAULT_TARGET_BEHAVIORS)
+        plan_payload = (planner.payload if planner else None) or {}
+        today_noted_wheel = emotion_wheel_excluding(today_tracked_emotions)
+        today_agenda_slots = agenda_slots_for_form(plan_payload)
     return render_template(
         "index.html",
         cards=cards,
@@ -370,6 +385,10 @@ def index():
         in_progress_items=in_progress_items,
         todays_daily_planner=planner,
         today_committed_actions=today_actions,
+        today_tracked_emotions=today_tracked_emotions,
+        today_target_behaviors=today_target_behaviors,
+        today_noted_wheel=today_noted_wheel,
+        today_agenda_slots=today_agenda_slots,
         long_track_responsibilities=responsibilities,
         long_track_act_required=act_required,
         invoked_mantras=todays_invoked_mantras(entries, LOCAL_TZ),
@@ -383,13 +402,28 @@ def index():
     )
 
 
+def _store_today_payload(payload: dict, *, push_actions: bool = False) -> Entry:
+    """Create today's card if needed and replace its payload. Other sections stay as given."""
+    entry = _todays_daily_planner()
+    if entry is None:
+        entry = _make_entry(type="daily_planner", payload=payload)
+        db.session.add(entry)
+    else:
+        entry.payload = keep_legacy_diary_journal(payload, entry.payload)
+        _touch_entry(entry)
+    db.session.commit()
+    _pegasus_notify(entry)
+    if push_actions:
+        _push_committed_actions(entry)
+    return entry
+
+
 @app.route("/today/committed-action", methods=["POST"])
 def today_add_committed_action():
     """Append one committed action onto today's card without reopening the day."""
     entry = _todays_daily_planner()
     if entry is None:
-        flash("Start today before adding a committed action.")
-        return redirect(url_for("index", tab="today"))
+        entry = _store_today_payload({})
     payload = dict(entry.payload or {})
     actions = committed_action_items(payload.get("committed_actions"))
     rid_raw = (request.form.get("responsibility_id") or "").strip()
@@ -485,6 +519,48 @@ def today_link_committed_action():
     _touch_entry(entry)
     db.session.commit()
     _push_committed_actions(entry)
+    return redirect(url_for("index", tab="today"))
+
+
+@app.route("/today/section", methods=["POST"])
+def today_update_section():
+    """Change one part of today. The other parts stay as they are."""
+    section = (request.form.get("section") or "").strip()
+    entry = _todays_daily_planner()
+    payload = dict((entry.payload if entry else None) or {})
+    push_actions = False
+    if section == "focus":
+        payload["focus"] = (request.form.get("focus") or "").strip()
+    elif section == "tiny_better":
+        payload["tiny_better_reward"] = (request.form.get("tiny_better_reward") or "").strip()
+    elif section == "affirmation":
+        payload["daily_affirmation"] = (request.form.get("daily_affirmation") or "").strip()
+    elif section == "emotions":
+        payload["diary_emotions"] = parse_diary_card_emotions(request.form)
+        payload["noted_emotions"] = parse_emotions_json(
+            request.form.get("noted_emotions_json"),
+            include_intensity=False,
+            optional_intensity=True,
+        )
+    elif section == "urges":
+        payload["diary_urges"] = parse_urges_json(request.form.get("urges_json"))
+    elif section == "agenda":
+        payload["agenda"] = parse_agenda_slots(request.form)
+    elif section == "committed_delete":
+        actions = committed_action_items(payload.get("committed_actions"))
+        try:
+            index = int(request.form.get("index"))
+        except (TypeError, ValueError):
+            index = -1
+        if index < 0 or index >= len(actions):
+            flash("That committed action is no longer on today.")
+            return redirect(url_for("index", tab="today"))
+        del actions[index]
+        payload["committed_actions"] = actions
+        push_actions = True
+    else:
+        abort(400)
+    _store_today_payload(payload, push_actions=push_actions)
     return redirect(url_for("index", tab="today"))
 
 

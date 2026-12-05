@@ -78,90 +78,136 @@
   {% endif %}
 
   <section aria-label="Today">
-    {% if todays_daily_planner %}
-    {% set plan = todays_daily_planner.payload or {} %}
+    {% set plan = (todays_daily_planner.payload if todays_daily_planner else {}) or {} %}
     {% set focus = daily_planner_focus(plan) %}
     <div class="rounded-lg border border-zinc-200 bg-white p-4 space-y-5">
       <div class="flex items-start justify-between gap-3">
         <h2 class="text-sm font-medium text-zinc-800">Today</h2>
-        <div class="flex shrink-0 items-center gap-3">
-          <a href="{{ url_for('entry_edit', entry_id=todays_daily_planner.id) }}"
-             class="text-sm text-zinc-600 hover:text-zinc-900">Edit</a>
-          <form method="post" action="{{ url_for('entry_delete', entry_id=todays_daily_planner.id) }}"
-            onsubmit="return confirm('Delete today? This cannot be undone.');">
-            <button type="submit" class="text-sm text-zinc-600 hover:text-zinc-900">Delete</button>
-          </form>
-        </div>
+        {% if todays_daily_planner %}
+        <form method="post" action="{{ url_for('entry_delete', entry_id=todays_daily_planner.id) }}"
+          onsubmit="return confirm('Delete today? This cannot be undone.');">
+          <button type="submit" class="text-sm text-zinc-600 hover:text-zinc-900">Delete</button>
+        </form>
+        {% endif %}
       </div>
 
-      {% if focus %}
       <div>
         <h3 class="text-xs font-semibold uppercase tracking-wide text-zinc-500 mb-1">How I show up</h3>
-        <p class="text-sm text-zinc-900 whitespace-pre-wrap">{{ focus }}</p>
+        {% if focus %}<p class="text-sm text-zinc-900 whitespace-pre-wrap">{{ focus }}</p>{% endif %}
+        <details class="{{ 'mt-2' if focus else '' }}">
+          <summary class="cursor-pointer list-none text-xs text-zinc-500 hover:text-zinc-900">{{ 'Change' if focus else '+ Add how I show up' }}</summary>
+          <form method="post" action="{{ url_for('today_update_section') }}" class="mt-2 space-y-2">
+            <input type="hidden" name="section" value="focus">
+            <textarea name="focus" rows="4"
+              class="w-full rounded-md border border-zinc-300 px-3 py-2 text-sm focus:border-zinc-500 focus:outline-none focus:ring-1 focus:ring-zinc-500"
+              placeholder="Open, steady, kind to what arises…">{{ focus }}</textarea>
+            <button type="submit" class="rounded-md border border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50">Save</button>
+          </form>
+        </details>
       </div>
-      {% endif %}
 
-      {% if plan.tiny_better_reward %}
       <div class="border-t border-zinc-100 pt-4">
         <h3 class="text-xs font-semibold uppercase tracking-wide text-zinc-500 mb-1">A tiny bit better</h3>
-        <p class="text-sm text-zinc-900 whitespace-pre-wrap">{{ plan.tiny_better_reward }}</p>
+        {% if plan.tiny_better_reward %}<p class="text-sm text-zinc-900 whitespace-pre-wrap">{{ plan.tiny_better_reward }}</p>{% endif %}
+        <details class="{{ 'mt-2' if plan.tiny_better_reward else '' }}">
+          <summary class="cursor-pointer list-none text-xs text-zinc-500 hover:text-zinc-900">{{ 'Change' if plan.tiny_better_reward else '+ Add a tiny bit better' }}</summary>
+          <form method="post" action="{{ url_for('today_update_section') }}" class="mt-2 space-y-2">
+            <input type="hidden" name="section" value="tiny_better">
+            <textarea name="tiny_better_reward" rows="3"
+              class="w-full rounded-md border border-zinc-300 px-3 py-2 text-sm focus:border-zinc-500 focus:outline-none focus:ring-1 focus:ring-zinc-500"
+              placeholder="One small improvement and a small reward…">{{ plan.tiny_better_reward or '' }}</textarea>
+            <button type="submit" class="rounded-md border border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50">Save</button>
+          </form>
+        </details>
       </div>
-      {% endif %}
 
       <div class="border-t border-zinc-100 pt-4">
         {{ todays_focus_items(invoked_mantras, mantra_library) }}
       </div>
 
-      {% if daily_planner_has_diary(plan) %}
-      <div class="border-t border-zinc-100 pt-4 space-y-4">
-        <h3 class="text-xs font-semibold uppercase tracking-wide text-zinc-500">Diary card</h3>
-
+      <div class="border-t border-zinc-100 pt-4 space-y-3">
+        <h3 class="text-xs font-semibold uppercase tracking-wide text-zinc-500">Emotions</h3>
         {% if plan.diary_emotions %}
-        <div>
-          <h4 class="text-sm font-medium text-zinc-800 mb-2">Emotions</h4>
-          <ul class="space-y-1 text-sm text-zinc-700">
-            {% for e in plan.diary_emotions %}
-            <li>{{ e.name }}{% if e.intensity %} — {{ e.intensity }}/5{% endif %}</li>
-            {% endfor %}
-          </ul>
-        </div>
+        <ul class="space-y-1 text-sm text-zinc-700">
+          {% for e in plan.diary_emotions %}
+          <li>{{ e.name }}{% if e.intensity %} — {{ e.intensity }}/5{% endif %}</li>
+          {% endfor %}
+        </ul>
         {% endif %}
-
         {% if plan.noted_emotions %}
-        <div{% if plan.diary_emotions %} class="pt-1"{% endif %}>
-          <h4 class="text-sm font-medium text-zinc-800 mb-2">Other emotions</h4>
-          <ul class="flex flex-wrap gap-2">
-            {% for e in plan.noted_emotions %}
-            <li class="rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-sm text-zinc-800">{{ e.name }}{% if e.intensity %} <span class="text-zinc-500">{{ e.intensity }}/5</span>{% endif %}</li>
-            {% endfor %}
-          </ul>
-        </div>
+        <ul class="flex flex-wrap gap-2">
+          {% for e in plan.noted_emotions %}
+          <li class="rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-sm text-zinc-800">{{ e.name }}{% if e.intensity %} <span class="text-zinc-500">{{ e.intensity }}/5</span>{% endif %}</li>
+          {% endfor %}
+        </ul>
         {% endif %}
+        <details>
+          <summary class="cursor-pointer list-none text-xs text-zinc-500 hover:text-zinc-900">{{ 'Change emotions' if plan.diary_emotions or plan.noted_emotions else '+ Add emotions' }}</summary>
+          <form method="post" action="{{ url_for('today_update_section') }}" class="mt-3 space-y-4">
+            <input type="hidden" name="section" value="emotions">
+            {% from "macros/tracked_emotions.html" import tracked_emotions_opt_in %}
+            {% from "macros/emotion_wheel.html" import emotion_wheel_picker %}
+            {{ tracked_emotions_opt_in(plan.diary_emotions or [], today_tracked_emotions, optional_intensity=true) }}
+            <div>
+              <h4 class="text-sm font-medium text-zinc-800 mb-1">Other emotions</h4>
+              {{ emotion_wheel_picker(
+                today_noted_wheel,
+                'noted_emotions_json',
+                plan.noted_emotions or [],
+                'intensity',
+                5,
+                start_empty=true,
+                show_intensity=false,
+                optional_intensity=true,
+                show_picker_hint=false,
+                add_label='Add emotion',
+                exclude_emotions=today_tracked_emotions
+              ) }}
+            </div>
+            <button type="submit" class="rounded-md border border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50">Save emotions</button>
+          </form>
+        </details>
+      </div>
 
+      <div class="border-t border-zinc-100 pt-4 space-y-3">
+        <h3 class="text-xs font-semibold uppercase tracking-wide text-zinc-500">Target behavior urges</h3>
         {% if plan.diary_urges %}
-        <div>
-          <h4 class="text-sm font-medium text-zinc-800 mb-2">Target behavior urges</h4>
-          <ul class="space-y-1 text-sm text-zinc-700">
-            {% for u in plan.diary_urges %}
-            <li>{{ u.behavior }}{% if u.intensity %} — {{ u.intensity }}/5{% endif %}</li>
-            {% endfor %}
-          </ul>
-        </div>
+        <ul class="space-y-1 text-sm text-zinc-700">
+          {% for u in plan.diary_urges %}
+          <li>{{ u.behavior }}{% if u.intensity %} — {{ u.intensity }}/5{% endif %}</li>
+          {% endfor %}
+        </ul>
         {% endif %}
+        <details>
+          <summary class="cursor-pointer list-none text-xs text-zinc-500 hover:text-zinc-900">{{ 'Change urges' if plan.diary_urges else '+ Add urges' }}</summary>
+          <form method="post" action="{{ url_for('today_update_section') }}" class="mt-3 space-y-3">
+            <input type="hidden" name="section" value="urges">
+            {% from "macros/target_behaviors.html" import target_behavior_urges %}
+            {{ target_behavior_urges(plan.diary_urges or [], today_target_behaviors, optional_intensity=true, show_heading=false) }}
+            <button type="submit" class="rounded-md border border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50">Save urges</button>
+          </form>
+        </details>
+      </div>
 
-        {% if plan.daily_affirmation %}
-        <div>
-          <h4 class="text-sm font-medium text-zinc-800 mb-1">Daily affirmation</h4>
-          <p class="text-sm text-zinc-700 whitespace-pre-wrap">{{ plan.daily_affirmation }}</p>
-        </div>
-        {% endif %}
+      <div class="border-t border-zinc-100 pt-4">
+        <h3 class="text-xs font-semibold uppercase tracking-wide text-zinc-500 mb-1">Daily affirmation</h3>
+        {% if plan.daily_affirmation %}<p class="text-sm text-zinc-900 whitespace-pre-wrap">{{ plan.daily_affirmation }}</p>{% endif %}
+        <details class="{{ 'mt-2' if plan.daily_affirmation else '' }}">
+          <summary class="cursor-pointer list-none text-xs text-zinc-500 hover:text-zinc-900">{{ 'Change' if plan.daily_affirmation else '+ Add an affirmation' }}</summary>
+          <form method="post" action="{{ url_for('today_update_section') }}" class="mt-2 space-y-2">
+            <input type="hidden" name="section" value="affirmation">
+            <textarea name="daily_affirmation" rows="2"
+              class="w-full rounded-md border border-zinc-300 px-3 py-2 text-sm focus:border-zinc-500 focus:outline-none focus:ring-1 focus:ring-zinc-500"
+              placeholder="A short line to carry with you today.">{{ plan.daily_affirmation or '' }}</textarea>
+            <button type="submit" class="rounded-md border border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50">Save</button>
+          </form>
+        </details>
+      </div>
 
-        {% if plan.diary_journal %}
-        <div>
-          <h4 class="text-sm font-medium text-zinc-800 mb-1">Journal</h4>
-          <p class="text-sm text-zinc-700 whitespace-pre-wrap">{{ plan.diary_journal }}</p>
-        </div>
-        {% endif %}
+      {% if plan.diary_journal %}
+      <div class="border-t border-zinc-100 pt-4">
+        <h3 class="text-xs font-semibold uppercase tracking-wide text-zinc-500 mb-1">Journal</h3>
+        <p class="text-sm text-zinc-700 whitespace-pre-wrap">{{ plan.diary_journal }}</p>
       </div>
       {% endif %}
 
@@ -172,7 +218,14 @@
         <ul class="space-y-2">
           {% for action in actions %}
           <li class="rounded-md border px-3 py-2 {% if action.done %}border-zinc-100 bg-white{% else %}border-zinc-200 bg-zinc-50{% endif %}">
-            <p class="text-sm whitespace-pre-wrap {% if action.done %}text-zinc-400 line-through decoration-zinc-300{% else %}text-zinc-900{% endif %}">{{ action.text }}{% if action.responsibility_text %} <span class="{% if action.done %}text-zinc-400{% else %}text-zinc-500{% endif %}">· {{ action.responsibility_text }}</span>{% endif %}</p>
+            <div class="flex items-start gap-2">
+              <p class="min-w-0 flex-1 text-sm whitespace-pre-wrap {% if action.done %}text-zinc-400 line-through decoration-zinc-300{% else %}text-zinc-900{% endif %}">{{ action.text }}{% if action.responsibility_text %} <span class="{% if action.done %}text-zinc-400{% else %}text-zinc-500{% endif %}">· {{ action.responsibility_text }}</span>{% endif %}</p>
+              <form method="post" action="{{ url_for('today_update_section') }}">
+                <input type="hidden" name="section" value="committed_delete">
+                <input type="hidden" name="index" value="{{ loop.index0 }}">
+                <button type="submit" class="text-sm leading-none text-zinc-400 hover:text-zinc-900" aria-label="Remove action">&times;</button>
+              </form>
+            </div>
             {% if not action.done and not action.responsibility_id and long_track_responsibilities %}
             <details class="mt-2">
               <summary class="cursor-pointer list-none text-xs text-zinc-500 hover:text-zinc-900">Connect a responsibility</summary>
@@ -315,9 +368,9 @@
         {% endif %}
       </div>
 
-      {% if plan.agenda %}
       <div class="border-t border-zinc-100 pt-4">
-        <h3 class="text-xs font-semibold uppercase tracking-wide text-zinc-500 mb-3">Agenda</h3>
+        <h3 class="text-xs font-semibold uppercase tracking-wide text-zinc-500 mb-1">Agenda</h3>
+        {% if plan.agenda %}
         <ul class="space-y-2">
           {% for slot in plan.agenda %}
           <li class="flex gap-3 text-sm">
@@ -326,19 +379,25 @@
           </li>
           {% endfor %}
         </ul>
+        {% endif %}
+        <details class="{{ 'mt-2' if plan.agenda else '' }}">
+          <summary class="cursor-pointer list-none text-xs text-zinc-500 hover:text-zinc-900">{{ 'Change agenda' if plan.agenda else '+ Add an agenda' }}</summary>
+          <form method="post" action="{{ url_for('today_update_section') }}" class="mt-3 space-y-3">
+            <input type="hidden" name="section" value="agenda">
+            <p class="text-sm text-zinc-600">Fill only the hours that matter. Empty hours are ignored.</p>
+            {% for slot in today_agenda_slots %}
+            <div class="flex items-start gap-3">
+              <span class="w-20 shrink-0 pt-2 text-xs font-medium text-zinc-500">{{ slot.label }}</span>
+              <textarea name="agenda_{{ slot.hour }}" rows="2"
+                class="w-full rounded-md border border-zinc-300 px-3 py-2 text-sm focus:border-zinc-500 focus:outline-none focus:ring-1 focus:ring-zinc-500"
+                placeholder="Optional">{{ slot.plan }}</textarea>
+            </div>
+            {% endfor %}
+            <button type="submit" class="rounded-md border border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50">Save agenda</button>
+          </form>
+        </details>
       </div>
-      {% endif %}
     </div>
-    {% else %}
-    <a href="{{ url_for('new_entry', entry_type='daily_planner') }}"
-       class="block rounded-lg border border-dashed border-zinc-300 bg-white px-6 py-8 text-center hover:border-zinc-400">
-      <p class="font-medium text-zinc-900">Start today</p>
-      <p class="mt-1 text-sm text-zinc-600">Set your focus, complete a diary card, and note other emotions.</p>
-    </a>
-    <div class="mt-4 rounded-lg border border-zinc-200 bg-white p-4">
-      {{ todays_focus_items(invoked_mantras, mantra_library) }}
-    </div>
-    {% endif %}
   </section>
 </div>
 

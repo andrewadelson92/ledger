@@ -261,10 +261,10 @@
 </script>
 {% endmacro %}
 
-{% macro target_behavior_urges(initial_urges=[], defaults=[], optional_intensity=false) %}
+{% macro target_behavior_urges(initial_urges=[], defaults=[], optional_intensity=false, show_heading=true) %}
 <div class="target-behavior-urges space-y-4" data-storage-key="ledger_target_behaviors" data-optional-intensity="{{ 'true' if optional_intensity else 'false' }}">
   <div>
-    <h2 class="text-sm font-medium text-zinc-800 mb-1">Target behavior urges</h2>
+    {% if show_heading %}<h2 class="text-sm font-medium text-zinc-800 mb-1">Target behavior urges</h2>{% endif %}
     <p class="text-sm text-zinc-600">{% if optional_intensity %}Tap a target behavior to include it. Add a 1–5 score if you want it. Added behaviors are remembered.{% else %}Rate each target behavior 1–5. Add behaviors you track — they are remembered for next time.{% endif %}</p>
   </div>
 
