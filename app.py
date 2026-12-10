@@ -350,11 +350,7 @@ def index():
     ]
     today_label = datetime.now(LOCAL_TZ).strftime("%A, %b %d")
     planner = _todays_daily_planner()
-    today_actions = (
-        committed_action_items((planner.payload or {}).get("committed_actions"))
-        if planner is not None
-        else []
-    )
+    today_actions = _reconcile_today_committed(planner) if planner is not None else []
     if today_actions:
         _mark_committed_done(today_actions)
     used_responsibility_ids = {
@@ -557,6 +553,7 @@ def today_update_section():
             return redirect(url_for("index", tab="today"))
         del actions[index]
         payload["committed_actions"] = actions
+        # The owed act stays in Long Track. Today was a commitment, not the claim.
         push_actions = True
     else:
         abort(400)
@@ -702,6 +699,7 @@ def _push_committed_actions(entry: Entry) -> None:
     user = entry.user
     if user is None or not user.email:
         return
+    _reconcile_today_committed(entry)
     dt = entry.created_at or datetime.utcnow()
     if dt.tzinfo is None:
         dt = dt.replace(tzinfo=timezone.utc)
@@ -710,6 +708,39 @@ def _push_committed_actions(entry: Entry) -> None:
         user.email, (entry.payload or {}).get("committed_actions") or [], day
     ):
         flash(msg)
+
+
+def _reconcile_today_committed(entry: Entry | None) -> list[dict]:
+    """Drop today's lines whose owed act was cleared in Long Track without being done.
+
+    A dismissal means that sentence is no longer owed, so it is not today's commitment.
+    Doing the act leaves the line, crossed out. Removing a line here does not tell
+    Long Track to dismiss: deleting from Today leaves the owed act in place.
+    Only today's card is rewritten. An older day keeps what it said.
+    """
+    actions = (
+        committed_action_items((entry.payload or {}).get("committed_actions"))
+        if entry is not None
+        else []
+    )
+    if entry is None:
+        return []
+    current = _todays_daily_planner()
+    if current is None or current.id != entry.id:
+        return actions
+    report = pegasus.committed_action_report(entry.user.email if entry.user else "", actions)
+    if not report:
+        return actions
+    kept = [action for action, row in zip(actions, report) if not row["dismissed"]]
+    if len(kept) == len(actions):
+        return actions
+    payload = dict(entry.payload or {})
+    payload["committed_actions"] = kept
+    entry.payload = payload
+    _touch_entry(entry)
+    db.session.commit()
+    flash("Taken off today: that act is no longer owed in Long Track.")
+    return kept
 
 
 def _mark_committed_done(actions: list[dict]) -> list[dict]:
@@ -1248,9 +1279,7 @@ def entry_detail(entry_id):
     )
     committed_done_actions = []
     if entry.type == "daily_planner":
-        committed_done_actions = _mark_committed_done(
-            committed_action_items((entry.payload or {}).get("committed_actions"))
-        )
+        committed_done_actions = _mark_committed_done(_reconcile_today_committed(entry))
     return render_template(
         "entry_detail.html",
         entry=entry,

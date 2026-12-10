@@ -511,14 +511,18 @@ def apply_committed_actions(email: str, actions, day: str | None = None) -> list
     return problems
 
 
-def committed_actions_done(email: str, actions) -> list[bool]:
-    """True when that owed act was fulfilled in Long Track. Same order. Never raises."""
+def committed_action_report(email: str, actions) -> list[dict] | None:
+    """Each linked line: fulfilled, or cleared in Long Track without being done.
+
+    None when Long Track cannot be asked. A line Long Track never owed is neither.
+    """
     rows = list(actions or [])
-    pending = [False] * len(rows)
+    if not rows:
+        return []
     lt = long_track_url()
     token = pegasus_token()
-    if not lt or not token or not rows:
-        return pending
+    if not lt or not token:
+        return None
     body = {
         "email": (email or "").strip().lower(),
         "actions": [
@@ -541,11 +545,26 @@ def committed_actions_done(email: str, actions) -> list[bool]:
             data = json.loads(resp.read().decode("utf-8") or "{}")
     except Exception as exc:  # noqa: BLE001 — home still renders the list
         log.warning("Pegasus committed-done failed: %s", exc)
-        return pending
-    flags = data.get("done") if isinstance(data, dict) else None
-    if not isinstance(flags, list):
-        return pending
-    return [bool(flags[i]) if i < len(flags) else False for i in range(len(rows))]
+        return None
+    if not isinstance(data, dict):
+        return None
+    done = data.get("done") if isinstance(data.get("done"), list) else []
+    dismissed = data.get("dismissed") if isinstance(data.get("dismissed"), list) else []
+    return [
+        {
+            "done": bool(done[i]) if i < len(done) else False,
+            "dismissed": bool(dismissed[i]) if i < len(dismissed) else False,
+        }
+        for i in range(len(rows))
+    ]
+
+
+def committed_actions_done(email: str, actions) -> list[bool]:
+    """True when that owed act was fulfilled in Long Track. Same order. Never raises."""
+    report = committed_action_report(email, actions)
+    if report is None:
+        return [False] * len(list(actions or []))
+    return [row["done"] for row in report]
 
 
 def send_occurrence(entry, *, base_url: str, deleted: bool = False) -> dict | None:
