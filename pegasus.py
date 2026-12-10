@@ -215,7 +215,13 @@ def _discuss_fields(entry) -> list[list[str]]:
         ])
     if t == "checkin":
         urges = ", ".join(
-            f"{u.get('behavior')} {u.get('intensity')}" for u in (p.get("urges") or []) if isinstance(u, dict)
+            (
+                f"{u.get('behavior')} {u.get('intensity')}"
+                if u.get("intensity") not in (None, "")
+                else (u.get("behavior") or "")
+            )
+            for u in (p.get("urges") or [])
+            if isinstance(u, dict) and u.get("behavior")
         )
         return _fields([
             ("Emotions", _emotion_list(p.get("emotions"))),

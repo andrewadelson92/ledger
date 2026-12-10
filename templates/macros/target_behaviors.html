@@ -2,7 +2,7 @@
 <div class="checkin-urges space-y-4" data-storage-key="ledger_target_behaviors">
   <div>
     <h2 class="text-sm font-medium text-zinc-800 mb-1">Urges</h2>
-    <p class="text-sm text-zinc-600 mb-3">Only if something is pulling — skip if not.</p>
+    <p class="text-sm text-zinc-600 mb-3">Only if something is pulling. Adding one means it is present. A score is optional.</p>
     <div class="flex gap-2">
       <button type="button"
         class="urge-yes rounded-md border border-zinc-300 bg-white px-3 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-50">
@@ -66,12 +66,12 @@
   let rows = [];
   try {
     JSON.parse(container.querySelector('.initial-urges-data').textContent).forEach(function(u) {
-      if (u.behavior) {
-        rows.push({
-          behavior: u.behavior,
-          intensity: u.intensity || 3,
-        });
-      }
+      if (!u.behavior) return;
+      const intensity = u.intensity;
+      rows.push({
+        behavior: u.behavior,
+        intensity: (intensity == null || intensity === '') ? null : intensity,
+      });
     });
   } catch (e) {}
 
@@ -164,7 +164,9 @@
 
   function syncHidden() {
     hidden.value = JSON.stringify(rows.map(function(r) {
-      return { behavior: r.behavior, intensity: r.intensity };
+      const out = { behavior: r.behavior };
+      if (r.intensity != null && r.intensity !== '') out.intensity = r.intensity;
+      return out;
     }));
   }
 
@@ -207,19 +209,34 @@
     rows.forEach(function(row, index) {
       const el = document.createElement('div');
       el.className = 'flex items-center gap-3 rounded-md border border-zinc-200 bg-white px-3 py-2';
-      el.innerHTML =
-        '<span class="text-sm font-medium text-zinc-800 w-28 shrink-0">' + escapeHtml(row.behavior) + '</span>' +
-        '<input type="range" min="1" max="5" value="' + row.intensity + '" class="urge-intensity flex-1 accent-zinc-900" aria-label="Urge intensity for ' + escapeHtml(row.behavior) + '">' +
-        '<span class="text-sm text-zinc-600 w-6 text-center urge-val">' + row.intensity + '</span>' +
-        '<button type="button" class="remove-urge text-zinc-400 hover:text-zinc-900 text-lg leading-none" aria-label="Remove ' + escapeHtml(row.behavior) + '">&times;</button>';
-
-      const slider = el.querySelector('.urge-intensity');
-      const val = el.querySelector('.urge-val');
-      slider.addEventListener('input', function() {
-        row.intensity = parseInt(slider.value, 10);
-        val.textContent = slider.value;
-        syncHidden();
-      });
+      if (row.intensity == null || row.intensity === '') {
+        el.innerHTML =
+          '<span class="text-sm font-medium text-zinc-800 min-w-0 flex-1">' + escapeHtml(row.behavior) + '</span>' +
+          '<button type="button" class="add-intensity shrink-0 text-xs text-zinc-400 hover:text-zinc-700">+ intensity</button>' +
+          '<button type="button" class="remove-urge shrink-0 text-sm leading-none text-zinc-400 hover:text-zinc-900" aria-label="Remove ' + escapeHtml(row.behavior) + '">&times;</button>';
+        el.querySelector('.add-intensity').addEventListener('click', function() {
+          row.intensity = 3;
+          renderRows();
+        });
+      } else {
+        el.innerHTML =
+          '<span class="text-sm font-medium text-zinc-800 w-28 shrink-0">' + escapeHtml(row.behavior) + '</span>' +
+          '<input type="range" min="1" max="5" value="' + row.intensity + '" class="urge-intensity flex-1 accent-zinc-900" aria-label="Urge intensity for ' + escapeHtml(row.behavior) + '">' +
+          '<span class="text-sm text-zinc-600 w-6 text-center urge-val">' + row.intensity + '</span>' +
+          '<button type="button" class="clear-intensity shrink-0 text-sm leading-none text-zinc-400 hover:text-zinc-900" aria-label="Remove intensity">&times;</button>' +
+          '<button type="button" class="remove-urge shrink-0 text-xs text-zinc-500 hover:text-zinc-900">Remove</button>';
+        const slider = el.querySelector('.urge-intensity');
+        const val = el.querySelector('.urge-val');
+        slider.addEventListener('input', function() {
+          row.intensity = parseInt(slider.value, 10);
+          val.textContent = slider.value;
+          syncHidden();
+        });
+        el.querySelector('.clear-intensity').addEventListener('click', function() {
+          row.intensity = null;
+          renderRows();
+        });
+      }
       el.querySelector('.remove-urge').addEventListener('click', function() {
         rows.splice(index, 1);
         populateSelect();
@@ -237,7 +254,7 @@
     const behavior = (select.value || '').trim();
     if (!behavior) return;
     if (usedBehaviors().indexOf(behavior.toLowerCase()) !== -1) return;
-    rows.push({ behavior: behavior, intensity: 3 });
+    rows.push({ behavior: behavior, intensity: null });
     select.value = '';
     populateSelect();
     renderRows();

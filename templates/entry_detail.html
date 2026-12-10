@@ -87,7 +87,7 @@
     <h2 class="text-sm font-medium text-zinc-800 mb-2">Urges</h2>
     <ul class="space-y-1">
       {% for u in p.urges %}
-      <li class="text-sm text-zinc-700">{{ u.behavior }} — {{ u.intensity }}/5</li>
+      <li class="text-sm text-zinc-700">{{ u.behavior }}{% if u.intensity %} — {{ u.intensity }}/5{% endif %}</li>
       {% endfor %}
     </ul>
   </div>
@@ -111,7 +111,7 @@
     <h2 class="text-sm font-medium text-zinc-800 mb-2">Target behavior urges</h2>
     <ul class="space-y-1">
       {% for u in p.urges %}
-      <li class="text-sm text-zinc-700">{{ u.behavior }} — {{ u.intensity }}/5</li>
+      <li class="text-sm text-zinc-700">{{ u.behavior }}{% if u.intensity %} — {{ u.intensity }}/5{% endif %}</li>
       {% endfor %}
     </ul>
   </div>
