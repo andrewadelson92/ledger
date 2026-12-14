@@ -777,7 +777,6 @@ def payload_for_type(entry_type: str, form) -> tuple[dict[str, Any], int | None,
         diary_emotions, diary_urges = parse_embedded_diary_card(form)
         payload = {
             "focus": (form.get("focus") or form.get("intentions") or "").strip(),
-            "tiny_better_reward": (form.get("tiny_better_reward") or "").strip(),
             "committed_actions": parse_committed_actions_json(
                 form.get("committed_actions_json")
             ),

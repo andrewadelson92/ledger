@@ -64,15 +64,6 @@
   </div>
 
   <div>
-    {{ field_label('A tiny bit better') }}
-    <ul class="mb-3 list-disc space-y-1 pl-5 text-sm text-zinc-600">
-      <li>What could I do in my life that would make things a tiny bit better than they were this morning?</li>
-      <li>What small thing will I like as a reward?</li>
-    </ul>
-    {{ text_input('tiny_better_reward', payload.tiny_better_reward or '', rows=4, placeholder='One small improvement and a small reward…') }}
-  </div>
-
-  <div>
     {{ field_label('Committed actions') }}
     <p class="text-sm text-zinc-600 mb-3">Concrete actions for today. Add, edit, or remove — no need to mark done here.</p>
     {{ committed_actions_editor(committed_action_items(payload.committed_actions), long_track_responsibilities|default([])) }}

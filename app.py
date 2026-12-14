@@ -527,8 +527,6 @@ def today_update_section():
     push_actions = False
     if section == "focus":
         payload["focus"] = (request.form.get("focus") or "").strip()
-    elif section == "tiny_better":
-        payload["tiny_better_reward"] = (request.form.get("tiny_better_reward") or "").strip()
     elif section == "affirmation":
         payload["daily_affirmation"] = (request.form.get("daily_affirmation") or "").strip()
     elif section == "emotions":

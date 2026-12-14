@@ -107,21 +107,6 @@
       </div>
 
       <div class="border-t border-zinc-100 pt-4">
-        <h3 class="text-xs font-semibold uppercase tracking-wide text-zinc-500 mb-1">A tiny bit better</h3>
-        {% if plan.tiny_better_reward %}<p class="text-sm text-zinc-900 whitespace-pre-wrap">{{ plan.tiny_better_reward }}</p>{% endif %}
-        <details class="{{ 'mt-2' if plan.tiny_better_reward else '' }}">
-          <summary class="cursor-pointer list-none text-xs text-zinc-500 hover:text-zinc-900">{{ 'Change' if plan.tiny_better_reward else '+ Add a tiny bit better' }}</summary>
-          <form method="post" action="{{ url_for('today_update_section') }}" class="mt-2 space-y-2">
-            <input type="hidden" name="section" value="tiny_better">
-            <textarea name="tiny_better_reward" rows="3"
-              class="w-full rounded-md border border-zinc-300 px-3 py-2 text-sm focus:border-zinc-500 focus:outline-none focus:ring-1 focus:ring-zinc-500"
-              placeholder="One small improvement and a small reward…">{{ plan.tiny_better_reward or '' }}</textarea>
-            <button type="submit" class="rounded-md border border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50">Save</button>
-          </form>
-        </details>
-      </div>
-
-      <div class="border-t border-zinc-100 pt-4">
         {{ todays_focus_items(invoked_mantras, mantra_library) }}
       </div>
 
