@@ -248,7 +248,7 @@ def _diary_from_entry(entry) -> dict | None:
         urges = p.get("urges") or []
     else:
         return None
-    return {
+    diary = {
         "emotions": [
             {"name": e.get("name"), **({"intensity": e.get("intensity")} if e.get("intensity") not in (None, "") else {})}
             for e in emotions
@@ -267,6 +267,10 @@ def _diary_from_entry(entry) -> dict | None:
             if isinstance(u, dict) and u.get("behavior")
         ],
     }
+    context = (p.get("emotion_context") or "").strip()
+    if context:
+        diary["context"] = context
+    return diary
 
 
 def _skills_from_entry(entry) -> list[dict]:
@@ -515,6 +519,30 @@ def apply_committed_actions(email: str, actions, day: str | None = None) -> list
     if unreachable:
         problems.append("Long Track could not be reached. The diary card was saved.")
     return problems
+
+
+def release_committed_today(email: str, responsibility_id, text: str) -> None:
+    """Clear On Ledger's Today. Never raises. The owed act stays."""
+    lt = long_track_url()
+    token = pegasus_token()
+    if not lt or not token or not responsibility_id:
+        return
+    body = {
+        "email": (email or "").strip().lower(),
+        "responsibility_id": responsibility_id,
+        "text": (text or "").strip(),
+    }
+    req = urllib.request.Request(
+        f"{lt}/api/pegasus/committed-release",
+        data=json.dumps(body).encode("utf-8"),
+        headers={"Content-Type": "application/json", "Authorization": f"Bearer {token}"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=SEND_TIMEOUT_SECONDS) as resp:
+            resp.read()
+    except Exception as exc:  # noqa: BLE001 — the Ledger save already happened
+        log.warning("Pegasus committed release failed: %s", exc)
 
 
 def committed_action_report(email: str, actions) -> list[dict] | None:

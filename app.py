@@ -536,6 +536,7 @@ def today_update_section():
             include_intensity=False,
             optional_intensity=True,
         )
+        payload["emotion_context"] = (request.form.get("emotion_context") or "").strip()
     elif section == "urges":
         payload["diary_urges"] = parse_urges_json(request.form.get("urges_json"))
     elif section == "agenda":
@@ -549,9 +550,15 @@ def today_update_section():
         if index < 0 or index >= len(actions):
             flash("That committed action is no longer on today.")
             return redirect(url_for("index", tab="today"))
-        del actions[index]
+        removed = actions.pop(index)
         payload["committed_actions"] = actions
-        # The owed act stays in Long Track. Today was a commitment, not the claim.
+        # The owed act stays. Long Track only drops "On Ledger's Today".
+        if removed.get("responsibility_id"):
+            pegasus.release_committed_today(
+                current_user.email or "",
+                removed.get("responsibility_id"),
+                removed.get("text") or "",
+            )
         push_actions = True
     else:
         abort(400)
@@ -674,9 +681,28 @@ def _save_daily_goal(payload: dict) -> Entry:
     return entry
 
 
+def _release_dropped_committed(previous, current, email: str) -> None:
+    """Lines taken off today stop saying On Ledger's Today. The owed act stays."""
+    kept = {
+        (item.get("responsibility_id"), item.get("text"))
+        for item in committed_action_items(current)
+        if item.get("responsibility_id")
+    }
+    for item in committed_action_items(previous):
+        rid = item.get("responsibility_id")
+        if not rid or (rid, item.get("text")) in kept:
+            continue
+        pegasus.release_committed_today(email, rid, item.get("text") or "")
+
+
 def _save_daily_planner(payload: dict) -> Entry:
     existing = _todays_daily_planner()
     if existing:
+        _release_dropped_committed(
+            (existing.payload or {}).get("committed_actions"),
+            payload.get("committed_actions"),
+            current_user.email or "",
+        )
         existing.payload = keep_legacy_diary_journal(payload, existing.payload)
         _touch_entry(existing)
         db.session.commit()
@@ -1507,6 +1533,15 @@ def entry_edit(entry_id):
                 )
         if entry.type == "daily_planner":
             payload = keep_legacy_diary_journal(payload, entry.payload)
+            if "emotion_context" not in request.form:
+                context = ((entry.payload or {}).get("emotion_context") or "").strip()
+                if context:
+                    payload["emotion_context"] = context
+            _release_dropped_committed(
+                (entry.payload or {}).get("committed_actions"),
+                payload.get("committed_actions"),
+                current_user.email or "",
+            )
         entry.payload = payload
         entry.linked_entry_id = linked_entry_id
         entry.secondary_tag = secondary_tag

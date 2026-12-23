@@ -465,6 +465,7 @@ def daily_planner_has_diary(payload: dict | None = None) -> bool:
         or p.get("noted_emotions")
         or (p.get("daily_affirmation") or "").strip()
         or (p.get("diary_journal") or "").strip()
+        or (p.get("emotion_context") or "").strip()
     )
 
 
@@ -789,6 +790,7 @@ def payload_for_type(entry_type: str, form) -> tuple[dict[str, Any], int | None,
             "diary_emotions": diary_emotions,
             "diary_urges": diary_urges,
             "daily_affirmation": (form.get("daily_affirmation") or "").strip(),
+            "emotion_context": (form.get("emotion_context") or "").strip(),
         }
 
     elif entry_type == "diary_card":
