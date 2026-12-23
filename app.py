@@ -553,13 +553,15 @@ def today_update_section():
         removed = actions.pop(index)
         payload["committed_actions"] = actions
         # The owed act stays. Long Track only drops "On Ledger's Today".
-        if removed.get("responsibility_id"):
+        # Remaining lines were already sent; sending them again can fail
+        # when that responsibility now owes a different sentence.
+        rid = removed.get("responsibility_id")
+        if rid and not any(item.get("responsibility_id") == rid for item in actions):
             pegasus.release_committed_today(
                 current_user.email or "",
-                removed.get("responsibility_id"),
+                rid,
                 removed.get("text") or "",
             )
-        push_actions = True
     else:
         abort(400)
     _store_today_payload(payload, push_actions=push_actions)
@@ -684,13 +686,13 @@ def _save_daily_goal(payload: dict) -> Entry:
 def _release_dropped_committed(previous, current, email: str) -> None:
     """Lines taken off today stop saying On Ledger's Today. The owed act stays."""
     kept = {
-        (item.get("responsibility_id"), item.get("text"))
+        item.get("responsibility_id")
         for item in committed_action_items(current)
         if item.get("responsibility_id")
     }
     for item in committed_action_items(previous):
         rid = item.get("responsibility_id")
-        if not rid or (rid, item.get("text")) in kept:
+        if not rid or rid in kept:
             continue
         pegasus.release_committed_today(email, rid, item.get("text") or "")
 
